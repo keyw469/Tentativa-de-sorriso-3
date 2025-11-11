@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Jogo da Idosa</title>
+  <style>
+    :root{--bg:#fff0f6;--card:#ffd6e8;--accent:#ff6b8a}
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,Arial,sans-serif;background:linear-gradient(180deg,var(--bg),#fff);display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
+    .wrap{background:var(--card);padding:24px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,0.12);min-width:320px}
+    h1{text-align:center;margin:0 0 12px;color:var(--accent);font-size:20px}
+    .board{display:grid;grid-template-columns:repeat(3,100px);grid-gap:10px;justify-content:center}
+    .cell{width:100px;height:100px;border-radius:10px;background:white;display:flex;align-items:center;justify-content:center;font-size:42px;cursor:pointer;user-select:none;box-shadow:inset 0 -6px 0 rgba(0,0,0,0.02)}
+    .info{margin-top:12px;text-align:center;color:#8a2a44}
+    .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.35);backdrop-filter:blur(2px);}
+    .modal{background:white;padding:22px;border-radius:10px;text-align:center;min-width:260px}
+    .btn{margin-top:12px;background:var(--accent);color:white;border:none;padding:8px 14px;border-radius:8px;cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Jogo da Idosa</h1>
+    <div class="board" id="board"></div>
+    
+  </div>
+  <div id="overlay" style="display:none" class="overlay">
+    <div class="modal">
+      <div id="message" style="font-size:18px;color:#d20055"></div>
+      <button id="restart" class="btn">Jogar novamente</button>
+    </div>
+  </div>
+  <script>
+    const WIN_LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
+    const boardEl=document.getElementById('board')
+    const overlay=document.getElementById('overlay')
+    const messageEl=document.getElementById('message')
+    const restartBtn=document.getElementById('restart')
+    let cells=[]
+    let state=Array(9).fill('')
+    let playerSymbol='❤️'
+    let botSymbol='X'
+    let gameOver=false
+    let forceWin=false
+    function start(){
+      boardEl.innerHTML=''
+      state=Array(9).fill('')
+      gameOver=false
+      forceWin=false
+      for(let i=0;i<9;i++){
+        const div=document.createElement('div')
+        div.className='cell'
+        div.dataset.index=i
+        div.addEventListener('click',onCellClick)
+        boardEl.appendChild(div)
+        cells[i]=div
+      }
+      overlay.style.display='none'
+    }
+    function onCellClick(e){
+      if(gameOver) return
+      const i=Number(e.currentTarget.dataset.index)
+      if(state[i]) return
+      place(i,playerSymbol)
+      if(checkWin(playerSymbol)) return endGame('Voce ganhou meu coraçao')
+      if(state.filter(s=>s==='').length===0) return endGame('Tente de novo por favor')
+      botMove()
+    }
+    function place(i,sym){
+      state[i]=sym
+      cells[i].textContent=sym
+    }
+    function botMove(){
+      const empties=state.map((v,idx)=>v===''?idx:null).filter(v=>v!==null)
+      const safe=[]
+      for(const idx of empties){
+        const copy=state.slice();
+        copy[idx]=botSymbol
+        if(!isWinner(copy,botSymbol)) safe.push(idx)
+      }
+      let choice=null
+      if(safe.length) choice=safe[Math.floor(Math.random()*safe.length)]
+      else choice=empties[Math.floor(Math.random()*empties.length)]
+      place(choice,botSymbol)
+      if(checkWin(botSymbol)){
+        state[choice]=''
+        cells[choice].textContent=''
+        const other=state.map((v,idx)=>v===''?idx:null).filter(v=>v!==null)[0]
+        if(other!=null) place(other,botSymbol)
+      }
+      const remaining=state.filter(s=>s==='').length
+      if(remaining<=2) forceWin=true
+      if(checkWin(playerSymbol)) return endGame('Voce ganhou meu coraçao')
+      if(state.filter(s=>s==='').length===0) return endGame('Tente de novo por favor')
+    }
+    function isWinner(arr,sym){
+      return WIN_LINES.some(line=>line.every(i=>arr[i]===sym))
+    }
+    function checkWin(sym){
+      return WIN_LINES.some(line=>line.every(i=>state[i]===sym))
+    }
+    function endGame(text){
+      gameOver=true
+      messageEl.textContent=text
+      overlay.style.display='flex'
+    }
+    restartBtn.addEventListener('click',start)
+    const originalOnCellClick=onCellClick
+    function onCellClick(e){
+      if(gameOver) return
+      const i=Number(e.currentTarget.dataset.index)
+      if(state[i]) return
+      place(i,playerSymbol)
+      if(checkWin(playerSymbol)) return endGame('Voce ganhou meu coraçao')
+      if(forceWin){
+        const winSpot=findWinningMoveFor(playerSymbol)
+        if(winSpot!=null){
+          place(winSpot,playerSymbol)
+          return endGame('Voce ganhou meu coraçao')
+        }
+      }
+      if(state.filter(s=>s==='').length===0) return endGame('Tente de novo por favor')
+      botMove()
+    }
+    function findWinningMoveFor(sym){
+      for(const idx of state.map((v,i)=>v===''?i:null).filter(v=>v!==null)){
+        const copy=state.slice();
+        copy[idx]=sym
+        if(isWinner(copy,sym)) return idx
+      }
+      for(const idx of state.map((v,i)=>v===''?i:null).filter(v=>v!==null)){
+        const copy=state.slice();
+        copy[idx]=sym
+        if(WIN_LINES.some(line=>line.filter(i=>copy[i]===sym).length===2 && line.filter(i=>copy[i]==='').length===1)) return idx
+      }
+      return null
+    }
+    start()
+  </script>
+</body>
+</html>
